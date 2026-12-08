@@ -343,7 +343,7 @@ export default class Briefing extends View {
       .when(Boolean(cap) && primary, (el) => el.child(div().text_size(11).child(cap)));
   }
 
-  card(t, { agent, brief }, index, width) {
+  boardCard(t, { agent, brief }, index, width) {
     const selected = index === this.at;
     const st = agent.status;
     const unread = st === "done" || st === "blocked";
@@ -430,7 +430,7 @@ export default class Briefing extends View {
       .child(v_flex().id("briefing-cards").flex_1().min_h(0).px(18).py(12).gap(GAP).overflow_y_scrollbar()
         .when(items.length === 0, (el) => el.child(div().pt(40).text_color(t.dim).child(all.length ? "No agent matches." : "No agents yet. An agent shows here when it reports its status.")))
         .children(rows.map((row, r) => h_flex().flex_none().gap(GAP)
-          .children(row.map((item, i) => this.card(t, item, r * cols + i, cardWidth))))))
+          .children(row.map((item, i) => this.boardCard(t, item, r * cols + i, cardWidth))))))
       .child(h_flex().flex_none().h(38).px(18).gap(16).items_center().border_t(1).border_color(t.border).text_size(11.5).text_color(t.muted)
         .child(hint("←↑↓→", "move"))
         .child(hint("↵", "go to the pane"))

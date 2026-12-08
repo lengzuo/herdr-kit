@@ -30,10 +30,12 @@ My customizations of the Herdr desktop app, in one folder. Run one script to ins
 ## Install
 
 ```sh
-unzip herdr-kit.zip
+git clone https://github.com/lengzuo/herdr-kit.git
 cd herdr-kit
 ./install.sh
 ```
+
+To get a later change, run `git pull` in the folder, then run `./install.sh` again.
 
 The script does these things:
 

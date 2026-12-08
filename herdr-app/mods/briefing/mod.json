@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Briefing",
+  "overlay": { "kind": "dialog", "width": 0.94, "height": 0.94 },
+  "palette": [
+    { "title": "Briefing: all agent summaries", "command": "mod.open", "args": { "name": "briefing" }, "words": "agents summary brief board resume status" }
+  ]
+}

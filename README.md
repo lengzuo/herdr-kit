@@ -10,6 +10,7 @@ My customizations of the Herdr desktop app, in one folder. Run one script to ins
 | `mods/pane-id` | Pane header with the terminal ID. A click copies it as `hc-t6`. A stopped agent shows its next step in the header. Hold the pointer on that line to see the goal and the state. Click the `Next` text on that card to put it in the input of the agent, without Enter. |
 | `mods/spaces-id` | Spaces sidebar with the terminal ID on each row. |
 | `mods/pr-menu` | The menu of a file in the pull request pane. |
+| `mods/agents-id` | Agents sidebar with the terminal ID at the start of each row, then the session title. A click on the ID copies it as `hc-t6`. |
 | `mods/session` | The Session panel (`cmd-shift-e`) shows what the agent of the focused pane made: its files, its background tasks and the state of its folder. See [The Session panel](#the-session-panel). |
 | `mods/pr` | The pull request pane (`cmd-shift-r`) shows the GitHub pull request of the session beside its agent. See [The pull request pane](#the-pull-request-pane). |
 | `layouts/main-id.json` | The layout that uses the mods. |
@@ -132,7 +133,7 @@ cd herdr-app/mods/session && node main.test.mjs && python3 scan.test.py
 
 ## Uninstall
 
-1. Delete `mods/briefing`, `mods/pane-id`, `mods/spaces-id`, `mods/pr`, `mods/pr-menu` and `mods/session` in `~/.config/herdr-app`.
+1. Delete `mods/briefing`, `mods/pane-id`, `mods/spaces-id`, `mods/agents-id`, `mods/pr`, `mods/pr-menu` and `mods/session` in `~/.config/herdr-app`.
 2. Switch to the layout `main` with `cmd-shift-l`, then delete `layouts/main-id.json`.
 3. Remove the `cmd-shift-b`, `cmd-shift-r` and `cmd-shift-e` lines from `keys.json`.
 4. Remove the two hooks with `briefing/brief.py` from `~/.claude/settings.json`.

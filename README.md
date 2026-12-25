@@ -8,7 +8,7 @@ My customizations of the Herdr desktop app, in one folder. Run one script to ins
 | --- | --- |
 | `mods/briefing` | The Briefing board (`cmd-shift-b`) shows the goal, state and next step of every agent. |
 | `mods/pane-id` | Pane header with the terminal ID. A click copies it as `hc-t6`. A stopped agent shows its next step in the header. Hold the pointer on that line to see the goal and the state. Click the `Next` text on that card to put it in the input of the agent, without Enter. |
-| `mods/spaces-id` | Spaces sidebar with the terminal ID on each row. |
+| `mods/spaces-id` | Spaces sidebar with a label for each folder and one row for each session: status, title and terminal ID. Click a label to fold its folder. Drag a label to move it. |
 | `mods/pr-menu` | The menu of a file in the pull request pane. |
 | `mods/session` | The Session panel (`cmd-shift-e`) shows what the agent of the focused pane made: its files, its background tasks and the state of its folder. See [The Session panel](#the-session-panel). |
 | `mods/pr` | The pull request pane (`cmd-shift-r`) shows the GitHub pull request of the session beside its agent. See [The pull request pane](#the-pull-request-pane). |

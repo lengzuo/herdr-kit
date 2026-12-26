@@ -247,4 +247,35 @@ function world1(extra = {}, storage = new Map()) {
   draw(); await settle();
   assert.ok(draw().includes("handoff a.md"));
 }
+{ // A look with no news starts no scan and asks for no redraw; each change on screen asks for one.
+  let size = 10, changed = " M a.go\n";
+  const { draw } = world1();
+  const run = world.run, scanned = () => world.calls.filter((call) => call.command === "python3").length;
+  world.run = async (command, args, options) => {
+    if (command === "wc") return size === null ? { code: 1, stdout: "", stderr: "No such file" } : { code: 0, stdout: "      " + size + " " + args[1] + "\n", stderr: "" };
+    if (command === "git") return { code: 0, stdout: changed, stderr: "" };
+    return run(command, args, options);
+  };
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  const look = async (later) => { now += later; const redraws = world.notified, scans = scanned(); world.timers[0](cx); await settle(); return [world.notified - redraws, scanned() - scans]; };
+  try {
+    draw(); await settle();
+    assert.ok(draw().includes("1 uncommitted file in the folder."));
+    for (let index = 0; index < 10; index++) assert.deepEqual(await look(4000), [0, 0], "no news");
+    changed = " M a.go\n M b.go\n";
+    assert.deepEqual(await look(15000), [1, 0], "the folder changed");
+    assert.ok(draw().includes("2 uncommitted files in the folder."));
+    size = 11;
+    scans["/tr/one.jsonl"].size = 11;
+    assert.deepEqual(await look(4000), [1, 1], "the transcript grew");
+    world.files["/app/briefs/t1.json"] = world.files["/app/briefs/t1.json"].replace('"12"', '"13"');
+    assert.deepEqual(await look(4000), [1, 0], "the brief changed");
+    assert.ok(draw().includes("#13"));
+    assert.deepEqual(await look(60000), [1, 0], "the ages move");
+    size = null;
+    assert.deepEqual(await look(4000), [0, 1], "a size that is not known: the scan decides");
+  } finally { Date.now = realNow; scans["/tr/one.jsonl"].size = 10; }
+}
 console.log("session: ok");

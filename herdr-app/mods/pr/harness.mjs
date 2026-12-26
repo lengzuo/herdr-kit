@@ -78,6 +78,7 @@ export function collect(root) {
 }
 
 export class View {}
+export const svg = () => element(), image = () => element();
 export const div = () => element(), v_flex = () => element(), h_flex = () => element();
 export const Scrollbar = { vertical: () => element() };
 export const TextView = { markdown: (id, text) => { if (typeof text !== "string") throw new Error("markdown needs text"); return element({ id, texts: [text] }); } };
@@ -130,6 +131,7 @@ export const openOverlay = (spec) => { world.overlays.push(spec); return "o" + w
 export const closeOverlay = (id) => { world.closed.push(id); return null; };
 export const notify = (notice) => { world.notices.push(notice); return "n"; };
 export const exec = async (command, args, options) => { world.calls.push({ command, args, options }); return world.run ? world.run(command, args, options) : world.gh(args, options, command); };
+export const watchFolder = (path) => new Promise((resolve) => { (world.watches ??= []).push({ path, resolve }); });
 export const nextCommand = () => new Promise((resolve) => { world.waiters.push(resolve); });
 
 // ---- What a test does ---------------------------------------------------------

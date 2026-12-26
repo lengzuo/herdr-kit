@@ -64,6 +64,8 @@ const FALLBACK = 60000;
 // run out of the app's open files (256 when started from the Dock on macOS) or
 // past a machine core's 16 running execs, and those spaces wait for FALLBACK.
 const AT_ONCE = 6;
+const DEFAULT_BRANCH_MS = 600000;
+const sameData = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Both runs, finished: a place isn't done while one of its runs still holds a slot.
 async function both(a, b) {
@@ -98,6 +100,7 @@ export default class Spaces extends View {
     this.busy = {}; // pane -> an agent working or a program in front of its shell
     this.ready = {}; // machine -> its layout was readable at the last look
     this.at = {}; // space -> its where() at the last look
+    this.defaults = new Map(); // repo -> { name, at }: its default branch on the remote
     this.watching = new Map(); // local repos' pending folder watches
     // Spaces made while this runs wait (at most a moment) for their git, so a
     // worktree appears under its repo instead of jumping there.
@@ -116,7 +119,7 @@ export default class Spaces extends View {
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
     try { this.closed = new Set(JSON.parse(localStorage.getItem("folders.closed") ?? "[]")); } catch { this.closed = new Set(); }
     this.refreshMachines(cx);
-    cx.timer.every(15000, cx => this.refreshMachines(cx));
+    cx.timer.every(15000, cx => { if (window()?.visible !== false) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
   }
@@ -182,7 +185,10 @@ export default class Spaces extends View {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      let found;
+      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) found = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      if (!found || sameData(found, this.machines)) return;
+      this.machines = found;
       cx.notify();
     });
   }
@@ -240,6 +246,7 @@ export default class Spaces extends View {
     if (this.refreshing) return;
     this.refreshing = true;
     cx.spawn(async (cx) => {
+      const before = { ...this.git };
       while (this.pending.size) {
         const keys = [...this.pending];
         this.pending.clear();
@@ -249,7 +256,7 @@ export default class Spaces extends View {
         }));
       }
       this.refreshing = false;
-      cx.notify();
+      if (!sameData(before, this.git)) cx.notify();
     });
   }
 
@@ -283,12 +290,12 @@ export default class Spaces extends View {
       const [ahead, behind] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [0, 0];
       // The remote's default branch (origin/main), for the card.
       // One run at a time: a place never holds more than two exec slots.
-      const head = await exec("git", ["rev-parse", "--abbrev-ref", "origin/HEAD"], { cwd, on });
-      const named = head.code === 0 ? head.stdout.trim() : "";
-      const main = /^origin\/.+/.test(named) && named !== "origin/HEAD" ? named : null;
+      const repoKey = JSON.stringify([on, repo]);
+      const main = await this.defaultBranch(repoKey, { cwd, on });
       const sides = main ? await exec("git", ["rev-list", "--left-right", "--count", `HEAD...${main}`], { cwd, on }) : null;
+      if (sides && sides.code !== 0) this.defaults.delete(repoKey);
       const [baseAhead, baseBehind] = sides?.code === 0 ? sides.stdout.trim().split(/\s+/).map(Number) : [null, null];
-      const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, tracked: counts.code === 0, base: main, baseAhead, baseBehind, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git` };
+      const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, tracked: counts.code === 0, base: main, baseAhead, baseBehind, repo: repoKey, linked: repo !== `${top}/.git` };
       this.git[key] = info;
       if (!on) this.watch(repo, cx);
     } catch {
@@ -296,6 +303,16 @@ export default class Spaces extends View {
       this.git[key] ??= null;
       this.unsure.add(key);
     }
+  }
+
+  async defaultBranch(repoKey, options) {
+    const known = this.defaults.get(repoKey);
+    if (known && Date.now() - known.at < DEFAULT_BRANCH_MS) return known.name;
+    const head = await exec("git", ["rev-parse", "--abbrev-ref", "origin/HEAD"], options);
+    const name = head.code === 0 ? head.stdout.trim() : "";
+    if (!/^origin\/.+/.test(name) || name === "origin/HEAD") return null;
+    this.defaults.set(repoKey, { name, at: Date.now() });
+    return name;
   }
 
   watch(repo, cx) {

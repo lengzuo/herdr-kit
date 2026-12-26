@@ -9,7 +9,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { panes, focused, props, run, theme, home, layout, settings, shared, setShared, openOverlay, closeOverlay, watchFolder, nextCommand, checking } from "herdr";
-import { briefsDir, loadBrief, age, ownerTag } from "./brief.js";
+import { briefsDir, loadBrief, touchesBrief, age, ownerTag } from "./brief.js";
 
 const GOAL_FROM_WIDTH = 900;
 const OPEN_AFTER_MS = 150;
@@ -57,10 +57,14 @@ export default class Pane extends View {
       if ((this.me()?.terminal ?? null) !== this.briefOf) cx.spawn(async (cx) => this.reload(cx));
     });
     cx.spawn(async (cx) => {
+      if (checking()) return this.reload(cx);
+      // The next watch starts before the read: a brief that is written meanwhile is not missed.
+      let changes = watchFolder(briefsDir());
+      await this.reload(cx);
       for (;;) {
-        await this.reload(cx);
-        if (checking()) return;
-        await watchFolder(briefsDir());
+        const paths = await changes;
+        changes = watchFolder(briefsDir());
+        if (touchesBrief(paths, this.briefOf)) await this.reload(cx);
       }
     });
     if (checking()) return;
@@ -77,7 +81,9 @@ export default class Pane extends View {
   async reload(cx) {
     const terminal = this.me()?.terminal ?? null;
     this.briefOf = terminal;
-    this.brief = await loadBrief(terminal);
+    const brief = await loadBrief(terminal);
+    if (JSON.stringify(brief) === JSON.stringify(this.brief)) return;
+    this.brief = brief;
     cx.notify();
   }
 

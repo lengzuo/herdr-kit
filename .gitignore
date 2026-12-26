@@ -6,3 +6,5 @@ node_modules/
 herdr-app/mods/*/gpui-kit.d.ts
 herdr-app/mods/*/herdr.d.ts
 herdr-app/mods/*/jsconfig.json
+# Claude Code writes these into a mod folder when it loads the mod.
+claude-mods/*/.claude-plugin/types/

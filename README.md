@@ -13,6 +13,7 @@ My customizations of the Herdr desktop app, in one folder. Run one script to ins
 | `mods/agents-id` | Agents sidebar with the terminal ID at the start of each row, then the session title. A click on the ID copies it as `hc-t6`. |
 | `mods/session` | The Session panel (`cmd-shift-e`) shows what the agent of the focused pane made: its files, its background tasks and the state of its folder. See [The Session panel](#the-session-panel). |
 | `mods/pr` | The pull request pane (`cmd-shift-r`) shows the GitHub pull request of the session beside its agent. See [The pull request pane](#the-pull-request-pane). |
+| `claude-mods/easy-read` | A Claude Code mod that gives replies a clear style. `install.sh` does not install it. See [The easy-read mod](#the-easy-read-mod). |
 | `layouts/main-id.json` | The layout that uses the mods. |
 | `keys.json` | My key bindings, with `cmd-shift-b` for the board, `cmd-shift-r` for the pull request pane and `cmd-shift-e` for the Session panel. |
 | `settings.json` | Font, dark appearance, sounds. |
@@ -125,6 +126,28 @@ To run the tests of the panel:
 cd herdr-app/mods/session && node main.test.mjs && python3 scan.test.py
 ```
 
+## The easy-read mod
+
+This mod is for Claude Code, not for Herdr. It changes how a reply looks in the terminal and in the Code tab of the Claude desktop app:
+
+- A title is bold and blue, with an empty line above it.
+- A list has colored markers.
+- A paragraph that starts with `Note:` or `Warning:` has a yellow or a red bar on its left.
+- A link is light blue and underlined.
+- In the terminal, a table has a border and one line below its header. A table that is too wide keeps the default look.
+
+The terminal colors follow the Herdr theme. The desktop colors follow the Claude Code theme. A reply that the mod cannot read keeps the default look. In the terminal, a reply has the default look until Claude Code completes the block.
+
+To turn it on, add the folder to the `env` block of `~/.claude/settings.json`, then start a new session:
+
+```json
+{
+  "env": { "CLAUDE_CODE_PLUGIN_DIRS": "~/path/to/herdr-kit/claude-mods/easy-read" }
+}
+```
+
+To try it in one session only, run `claude --plugin-dir claude-mods/easy-read`. To run the tests, run `claude plugin test claude-mods/easy-read`.
+
 ## Not in the kit
 
 - The summaries in `~/.config/herdr-app/briefs/`. Each machine writes its own.
@@ -139,3 +162,4 @@ cd herdr-app/mods/session && node main.test.mjs && python3 scan.test.py
 4. Remove the two hooks with `briefing/brief.py` from `~/.claude/settings.json`.
 5. Delete `hc`, `hc-address`, `hc-team`, `herdr-app` and `herdr-mod` in `~/.agents/skills` and in `~/.claude/skills`.
 6. Delete `engineer.md`, `reviewer.md` and `verifier.md` in `~/.config/herdr-core/templates`.
+7. Remove the `easy-read` folder from `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`, if you added it.

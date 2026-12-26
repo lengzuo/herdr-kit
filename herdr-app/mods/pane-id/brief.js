@@ -7,6 +7,10 @@ const OWNER = { you: "You", agent: "Agent", close: "Close" };
 
 export const briefsDir = () => `${appHome()}/briefs`;
 
+// `paths`: what watchFolder(briefsDir()) reports. No path, or the folder itself, means that any brief can be new.
+export const touchesBrief = (paths, terminal) =>
+  !paths.length || paths.some((path) => path.endsWith("/briefs") || path.endsWith(`/briefs/${terminal}.json`));
+
 export async function loadBrief(terminal) {
   // brief.py writes no brief for a terminal on another machine ("vps/t7").
   if (!terminal || terminal.includes("/")) return null;

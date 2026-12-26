@@ -45,8 +45,8 @@ world.api = {
       const from = world.spaces.findIndex((s) => s.id === args.id);
       world.spaces.splice(args.index - 1, 0, world.spaces.splice(from, 1)[0]);
     },
-    openOverlay() {}, hc: async () => ({ code: 1 }), exec: async () => ({ code: 1 }), watchFolder: () => new Promise(() => {}),
-    theme: () => new Proxy({}, { get: () => "#112233" }), shared: () => ({}), setShared() {}, window: () => ({ active: true }),
+    openOverlay() {}, hc: async (args) => world.hc?.(args) ?? { code: 1 }, exec: async (command, args) => world.exec?.(command, args) ?? { code: 1 }, watchFolder: () => new Promise(() => {}),
+    theme: () => new Proxy({}, { get: () => "#112233" }), shared: () => ({}), setShared() {}, window: () => world.window ?? { active: true },
     layout: () => ({ id: "sidebar", size: { px: 268 } }), settings: () => ({ font_family: "Mono" }), home: () => "/Users/me",
   },
 };
@@ -61,7 +61,7 @@ registerHooks({
 });
 const { default: Spaces } = await import("./main.js");
 
-const cx = { notify() {}, spawn: (task) => task(cx), timer: { every() {}, after() {} }, stop_propagation() { cx.stopped = true; }, write_to_clipboard(text) { world.clipboard = text; } };
+const cx = { notify() { cx.redraws++; }, redraws: 0, spawn: (task) => task(cx), timer: { every: (ms, tick) => { cx.timers[ms] = tick; }, after() {} }, timers: {}, stop_propagation() { cx.stopped = true; }, write_to_clipboard(text) { world.clipboard = text; } };
 const git = (path, linked = false) => ({ name: path.split("/").pop(), branch: "main", repo: JSON.stringify([null, `${path}/.git`]), linked });
 const key = (path) => JSON.stringify([null, path]);
 
@@ -205,4 +205,52 @@ const order = () => world.spaces.map((s) => s.id);
   assert.ok(texts.includes("3 behind origin/main"));
   assert.ok(![...found.keys()].some((id) => id.startsWith("space-pull-")), "the card has no pull button");
   console.log("ok  card base");
+}
+
+const idle = () => new Promise((resolve) => setTimeout(resolve, 5));
+{ // The machine list: no question while the window is hidden, and a redraw only for another list.
+  let asked = 0, machines = [];
+  world.hc = async () => { asked++; return { code: 0, stdout: JSON.stringify({ machines }) }; };
+  const view = open();
+  await idle();
+  const look = async () => { const before = [asked, cx.redraws]; cx.timers[15000](cx); await idle(); return [asked - before[0], cx.redraws - before[1]]; };
+  assert.deepEqual(await look(), [1, 0], "the same list");
+  machines = [{ name: "vps", state: "connected" }];
+  assert.deepEqual(await look(), [1, 1], "a new machine");
+  assert.ok(drawn(view).found.has("machine-vps"));
+  world.window = { active: false, visible: false };
+  assert.deepEqual(await look(), [0, 0], "a hidden window");
+  world.window = undefined;
+  machines = [{ name: "vps", state: "unreachable" }];
+  assert.deepEqual(await look(), [1, 1], "a machine that went away");
+  world.hc = undefined;
+  console.log("ok  machine list");
+}
+
+{ // Git: a redraw only for another answer, and the default branch is asked for one time.
+  const calls = [];
+  let ahead = "0\t0", base = 0;
+  world.exec = async (_command, args) => {
+    calls.push(args.join(" "));
+    const ok = (stdout) => ({ code: 0, stdout, stderr: "" });
+    if (args.includes("--show-toplevel")) return ok(`${APP}\n`);
+    if (args.includes("--git-common-dir")) return ok(`${APP}/.git\n`);
+    if (args[0] === "symbolic-ref") return ok("refs/heads/main\n");
+    if (args.includes("origin/HEAD")) return ok("origin/main\n");
+    return args.at(-1) === "HEAD...origin/main" ? { code: base, stdout: "0\t2", stderr: "" } : ok(ahead);
+  };
+  const view = open();
+  const look = async () => { const before = [calls.length, cx.redraws]; view.refreshGit([key(APP)], cx); await idle(); return [calls.length - before[0], cx.redraws - before[1]]; };
+  assert.deepEqual(await look(), [6, 1], "the first answer");
+  assert.equal(view.git[key(APP)].base, "origin/main");
+  assert.deepEqual(await look(), [5, 0], "the same answer");
+  ahead = "1\t0";
+  assert.deepEqual(await look(), [5, 1], "a new commit");
+  assert.equal(view.git[key(APP)].ahead, 1);
+  base = 128;
+  assert.deepEqual(await look(), [5, 1], "the default branch is gone");
+  base = 0;
+  assert.deepEqual(await look(), [6, 1], "its name is asked for again");
+  world.exec = undefined;
+  console.log("ok  git checks");
 }

@@ -11,6 +11,7 @@ import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { panes, focused, terminals, exec, readTextFile, appHome, home, theme, settings, window, layout, run, checking } from "herdr";
 
 const TICK_MS = 4000;       // How often a shown panel looks for news.
+const AGES_MS = 60000;      // How often a panel with no news is drawn again, for its ages.
 const GIT_MS = 15000;       // How often it counts the changed files of the folder.
 const MAX_ROWS = 200;       // Rows of one list on screen.
 const FIRST = 5;            // Files of a category before "See more".
@@ -74,12 +75,14 @@ function writeFolded(folded) {
 export default class Session extends View {
   init(_props, cx) {
     this.terminal = null;     // the terminal that the panel shows
+    this.briefText = null;    // the brief as the file has it
     this.brief = null;        // { session, transcript, cwd, branch, pr } of that terminal
     this.state = "none";      // "none" | "loading" | "ready" | "no-session" | "remote" | "error"
     this.error = "";
     this.found = null;        // { size, files, tasks } from scan.py
     this.changes = null;      // the number of changed files of the folder, null when not known
     this.changesAt = 0;
+    this.drawnAt = 0;         // when a load last asked for a redraw
     this.viewing = null;      // { title, path }: the file in the viewer
     this.code = null;
     this.viewError = "";
@@ -106,11 +109,28 @@ export default class Session extends View {
     cx.spawn((cx) => this.load(cx));
   }
 
+  // What a load can change on screen. A redraw of a mod redraws the full window.
+  loaded() { return [this.terminal, this.state, this.error, this.briefText, this.found, this.changes]; }
+
+  async sizeOf(path) {
+    const out = await sh("wc", ["-c", path]);
+    const size = out.code === 0 ? Number.parseInt(out.stdout, 10) : NaN;
+    return Number.isNaN(size) ? null : size;
+  }
+
+  async scan(transcript, known) {
+    if (known && await this.sizeOf(transcript) === known.size) return { found: { same: true } };
+    const out = await sh("python3", [appHome() + "/mods/session/scan.py", transcript, ...(known ? [String(known.size)] : [])]);
+    let found = null;
+    try { found = JSON.parse(out.stdout); } catch {}
+    return { found, error: found?.error ?? (out.stderr || "The transcript scan gave no answer.").trim().split("\n")[0] };
+  }
+
   // Another terminal has the focus: nothing of the last session stays on screen.
   follow(terminal, cx) {
     this.terminal = terminal;
     this.serial++;
-    this.brief = this.found = this.changes = this.viewing = this.note = null;
+    this.briefText = this.brief = this.found = this.changes = this.viewing = this.note = null;
     this.open = new Set();
     this.ended = false;
     this.code?.release(); this.code = null;
@@ -124,21 +144,20 @@ export default class Session extends View {
     // One load at a time for one terminal. A load for the terminal that had the focus
     // before does not hold back the load for this one.
     if (!terminal || this.loading === serial) return;
-    const current = () => this.serial === serial;
+    const current = () => this.serial === serial, before = this.loaded();
     this.loading = serial;
     try {
       if (terminal.includes("/")) { this.state = "remote"; return; } // Each machine keeps its own transcripts.
-      let brief = null;
-      try { brief = JSON.parse(await readTextFile(appHome() + "/briefs/" + terminal + ".json") ?? "null"); } catch {}
+      let brief = null, text = null;
+      try { text = await readTextFile(appHome() + "/briefs/" + terminal + ".json"); brief = JSON.parse(text ?? "null"); } catch {}
       if (!current()) return;
+      this.briefText = text;
       if (!brief?.transcript) { this.brief = null; this.found = null; this.state = "no-session"; return; }
       const same = this.brief?.transcript === brief.transcript && this.found;
       this.brief = brief;
-      const out = await sh("python3", [appHome() + "/mods/session/scan.py", brief.transcript, ...(same ? [String(this.found.size)] : [])]);
+      const { found, error } = await this.scan(brief.transcript, same ? this.found : null);
       if (!current()) return;
-      let found = null;
-      try { found = JSON.parse(out.stdout); } catch {}
-      if (!found || found.error) { this.state = "error"; this.error = found?.error ?? (out.stderr || "The transcript scan gave no answer.").trim().split("\n")[0]; return; }
+      if (!found || found.error) { this.state = "error"; this.error = error; return; }
       if (!found.same) this.found = found;
       this.state = "ready";
       const folder = this.folder();
@@ -150,7 +169,11 @@ export default class Session extends View {
       }
     } finally {
       if (this.loading === serial) this.loading = null;
-      cx.notify();
+      const after = this.loaded(), now = Date.now();
+      if (after.some((value, index) => value !== before[index]) || now - this.drawnAt >= AGES_MS) {
+        this.drawnAt = now;
+        cx.notify();
+      }
     }
   }
 

@@ -27,6 +27,7 @@ HOME = os.path.expanduser("~")
 OUT = os.path.join(os.environ.get("HERDR_APP_HOME") or os.path.join(HOME, ".config/herdr-app"), "briefs")
 # The summarizer is itself a Claude Code run: its own Stop hook must not start another one.
 GUARD = "HERDR_BRIEFING_CHILD"
+NOT_FOR_CHILD = ("HC_TERMINAL_ID", "CLAUDE_CODE_PLUGIN_DIRS")
 TURN_END = ("stop_hook_summary", "turn_duration")
 SETTLE_SECONDS = 6
 NOISE = re.compile(r"^\s*<(system-reminder|command-name|command-message|local-command|task-notification|hc |bash-)")
@@ -115,7 +116,7 @@ def digest(prompts, replies):
 
 
 def summarize(text):
-    env = {k: v for k, v in os.environ.items() if k != "HC_TERMINAL_ID"}
+    env = {k: v for k, v in os.environ.items() if k not in NOT_FOR_CHILD}
     env[GUARD] = "1"
     # An empty folder and project-only settings: no user hooks, plugins or CLAUDE.md in this run.
     with tempfile.TemporaryDirectory() as empty:

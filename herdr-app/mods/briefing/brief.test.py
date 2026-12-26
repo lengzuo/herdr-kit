@@ -67,4 +67,16 @@ with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as bin
     out = briefs(home, ["t1.json"])
     assert brief.prune() == [] and left(out) == ["t1.json"], "no hc: nothing is removed"
 
-print("ok: prune")
+with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as bin_dir:
+    seen = os.path.join(bin_dir, "env")
+    claude = os.path.join(bin_dir, "claude")
+    with open(claude, "w") as f:
+        f.write(f"#!/bin/sh\n/usr/bin/env > '{seen}'\necho '{{\"result\": \"{{}}\"}}'\n")
+    os.chmod(claude, 0o755)
+    os.environ.update(PATH=bin_dir, HC_TERMINAL_ID="t1", CLAUDE_CODE_PLUGIN_DIRS="/some/mod", KEPT="yes")
+    assert load(home).summarize("text") == {}
+    names = {line.split("=")[0] for line in open(seen)}
+    assert not names & {"HC_TERMINAL_ID", "CLAUDE_CODE_PLUGIN_DIRS"}, "the summary run loads no mods and has no address"
+    assert {"KEPT", "HERDR_BRIEFING_CHILD"} <= names
+
+print("ok: prune, summary environment")
